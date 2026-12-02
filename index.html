@@ -1,0 +1,3365 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>不動產物件說明與資料表整合工作台 V11</title>
+    <link rel="icon" href="favicon.ico" type="image/x-icon" />
+
+    <!-- 載入輕量開源元件：PDF 解析、圖片 OCR 文字辨識、Excel (.xlsx) 匯出 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+
+    <style>
+      /* ================= 1. 視覺變數與清爽簡約白底風格 ================= */
+      :root {
+        --bg-page: #f4f7fb;
+        --bg-card: #ffffff;
+        --bg-sub: #f8fafc;
+        --primary: #1d4ed8;
+        --primary-hover: #1e40af;
+        --primary-light: #eff6ff;
+        --success: #059669;
+        --success-hover: #047857;
+        --success-light: #ecfdf5;
+        --warning-bg: #fffbeb;
+        --warning-border: #f59e0b;
+        --warning-text: #92400e;
+        --danger: #dc2626;
+        --danger-hover: #b91c1c;
+        --text-main: #0f172a;
+        --text-muted: #475569;
+        --border: #cbd5e1;
+        --radius: 12px;
+        --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+      }
+
+      * {
+        box-sizing: border-box;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei",
+          "PingFang TC", sans-serif;
+      }
+
+      body {
+        margin: 0;
+        padding: 0;
+        background-color: var(--bg-page);
+        color: var(--text-main);
+        line-height: 1.6;
+      }
+
+      /* ================= 2. 頂部固定導覽列 ================= */
+      header {
+        background: var(--bg-card);
+        border-bottom: 1px solid var(--border);
+        padding: 12px 20px;
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+      }
+
+      .header-inner {
+        max-width: 1140px;
+        margin: 0 auto;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        cursor: pointer;
+      }
+
+      .brand-badge {
+        background: var(--primary);
+        color: #fff;
+        font-weight: 700;
+        font-size: 13px;
+        padding: 4px 10px;
+        border-radius: 6px;
+      }
+
+      .brand h1 {
+        margin: 0;
+        font-size: 18px;
+        font-weight: 700;
+      }
+
+      .header-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      /* ================= 3. 按鈕樣式 ================= */
+      button {
+        cursor: pointer;
+        border: none;
+        border-radius: 8px;
+        padding: 9px 15px;
+        font-size: 14px;
+        font-weight: 600;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        transition: all 0.15s ease;
+      }
+
+      .btn-primary {
+        background: var(--primary);
+        color: #fff;
+      }
+      .btn-primary:hover {
+        background: var(--primary-hover);
+      }
+      .btn-success {
+        background: var(--success);
+        color: #fff;
+      }
+      .btn-success:hover {
+        background: var(--success-hover);
+      }
+      .btn-danger {
+        background: var(--danger);
+        color: #fff;
+      }
+      .btn-danger:hover {
+        background: var(--danger-hover);
+      }
+      .btn-outline {
+        background: #fff;
+        color: var(--text-main);
+        border: 1px solid var(--border);
+      }
+      .btn-outline:hover {
+        background: var(--bg-sub);
+      }
+      .btn-danger-outline {
+        background: #fff;
+        color: var(--danger);
+        border: 1px solid #fecaca;
+      }
+      .btn-danger-outline:hover {
+        background: #fef2f2;
+      }
+      .btn-sm {
+        padding: 6px 11px;
+        font-size: 13px;
+      }
+
+      /* ================= 4. 主容器與分頁切換系統 ================= */
+      main {
+        max-width: 1140px;
+        margin: 22px auto 60px;
+        padding: 0 18px;
+      }
+
+      .view-section {
+        display: none;
+      }
+
+      .view-section.active {
+        display: block;
+        animation: fadeIn 0.2s ease;
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .card {
+        background: var(--bg-card);
+        border: 1px solid #e2e8f0;
+        border-radius: var(--radius);
+        padding: 22px 26px;
+        box-shadow: var(--shadow);
+        margin-bottom: 20px;
+      }
+
+      .card-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        border-bottom: 1px solid #f1f5f9;
+        padding-bottom: 12px;
+        margin-bottom: 18px;
+      }
+
+      .card-title {
+        margin: 0;
+        font-size: 19px;
+        font-weight: 700;
+        color: var(--text-main);
+      }
+
+      .card-subtitle {
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      /* ================= 5. 首頁七大步驟卡片網格 ================= */
+      .hero-banner {
+        background: linear-gradient(135deg, #eff6ff 0%, #ffffff 100%);
+        border: 1px solid #bfdbfe;
+        border-radius: var(--radius);
+        padding: 20px 24px;
+        margin-bottom: 20px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .hero-info h2 {
+        margin: 0 0 6px;
+        font-size: 20px;
+        color: #1e3a8a;
+      }
+
+      .hero-info p {
+        margin: 0;
+        font-size: 14px;
+        color: var(--text-muted);
+      }
+
+      .progress-pill {
+        background: #fff;
+        border: 1px solid #93c5fd;
+        padding: 10px 16px;
+        border-radius: 10px;
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--primary);
+      }
+
+      .steps-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+        gap: 16px;
+      }
+
+      .step-card {
+        background: var(--bg-card);
+        border: 1px solid #e2e8f0;
+        border-radius: var(--radius);
+        padding: 18px 20px;
+        box-shadow: var(--shadow);
+        cursor: pointer;
+        transition: all 0.18s ease;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .step-card:hover {
+        border-color: var(--primary);
+        transform: translateY(-2px);
+        box-shadow: 0 6px 16px rgba(29, 78, 216, 0.1);
+      }
+
+      .step-card.completed {
+        border-left: 5px solid var(--success);
+      }
+
+      .step-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .step-num {
+        background: var(--primary-light);
+        color: var(--primary);
+        font-weight: 700;
+        font-size: 13px;
+        padding: 3px 10px;
+        border-radius: 6px;
+      }
+
+      .step-status {
+        font-size: 12px;
+        font-weight: 700;
+        padding: 2px 8px;
+        border-radius: 99px;
+        background: #f1f5f9;
+        color: var(--text-muted);
+      }
+
+      .step-card.completed .step-status {
+        background: #dcfce7;
+        color: #166534;
+      }
+
+      .step-title {
+        margin: 4px 0;
+        font-size: 17px;
+        font-weight: 700;
+      }
+
+      .step-desc {
+        margin: 0;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .step-preview {
+        font-size: 13px;
+        background: var(--bg-sub);
+        padding: 8px 10px;
+        border-radius: 6px;
+        color: var(--text-main);
+        border: 1px solid #e2e8f0;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .reset-bar {
+        margin-top: 22px;
+        background: #fff;
+        border: 1px solid #fecaca;
+        border-radius: var(--radius);
+        padding: 14px 18px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      .excel-footnote {
+        margin-top: 14px;
+        padding: 10px 14px;
+        background: #f8fafc;
+        border-left: 4px solid #64748b;
+        border-radius: 6px;
+        font-size: 13px;
+        color: var(--text-muted);
+      }
+
+      .special-notice-box {
+        background: var(--warning-bg);
+        border: 1px solid var(--warning-border);
+        border-left: 5px solid var(--warning-border);
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-top: 16px;
+        color: var(--text-main);
+      }
+
+      .special-notice-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--warning-text);
+        margin: 0 0 10px;
+      }
+
+      /* ================= 6. 謄本上傳區、表單元件與試算儀表板 ================= */
+      .transcript-upload-box {
+        border: 2px dashed #93c5fd;
+        background: var(--primary-light);
+        border-radius: 10px;
+        padding: 18px;
+        text-align: center;
+        cursor: pointer;
+        margin-bottom: 12px;
+        transition: all 0.2s ease;
+      }
+
+      .transcript-upload-box.dragover {
+        border-color: var(--primary);
+        background: #dbeafe;
+      }
+
+      .parse-status-note {
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 10px 14px;
+        font-size: 13px;
+        color: var(--text-main);
+        margin-bottom: 14px;
+      }
+
+      .detected-areas-bar {
+        display: none;
+        background: #fffbeb;
+        border: 1px solid #fde68a;
+        border-radius: 8px;
+        padding: 10px 14px;
+        margin-bottom: 14px;
+        font-size: 13px;
+      }
+
+      .sub-box {
+        background: var(--bg-sub);
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 18px;
+      }
+
+      .sub-box-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: var(--primary);
+        margin: 0 0 10px;
+      }
+
+      .building-mode-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-bottom: 14px;
+      }
+
+      .mode-pill-btn {
+        background: #fff;
+        color: var(--text-main);
+        border: 1px solid var(--border);
+        padding: 8px 16px;
+        border-radius: 99px;
+        font-size: 14px;
+        font-weight: 700;
+      }
+
+      .mode-pill-btn.active {
+        background: var(--primary);
+        color: #fff;
+        border-color: var(--primary);
+      }
+
+      .common-share-panel {
+        background: #ffffff;
+        border: 1px solid #bfdbfe;
+        border-radius: 10px;
+        padding: 14px;
+        margin-top: 12px;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+      }
+
+      .form-group {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .form-group.full-width {
+        grid-column: 1 / -1;
+      }
+
+      .form-group label {
+        font-size: 13px;
+        font-weight: 600;
+        color: var(--text-muted);
+      }
+
+      .form-group input,
+      .form-group select,
+      .form-group textarea {
+        padding: 9px 11px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        font-size: 14px;
+        color: var(--text-main);
+        background: #fff;
+      }
+
+      .form-group input:focus,
+      .form-group select:focus,
+      .form-group textarea:focus {
+        outline: none;
+        border-color: var(--primary);
+        box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.12);
+      }
+
+      .calc-dashboard {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 10px;
+        background: var(--success-light);
+        border: 1px solid #bbf7d0;
+        border-radius: 10px;
+        padding: 14px 16px;
+        margin-top: 14px;
+      }
+
+      .calc-item {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .calc-label {
+        font-size: 12px;
+        color: #166534;
+      }
+
+      .calc-value {
+        font-size: 18px;
+        font-weight: 700;
+        color: #14532d;
+      }
+
+      .chip-group {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+
+      .chip-btn {
+        background: var(--primary-light);
+        color: var(--primary);
+        border: 1px solid #bfdbfe;
+        padding: 5px 11px;
+        border-radius: 99px;
+        font-size: 13px;
+        font-weight: 600;
+      }
+
+      .chip-btn:hover {
+        background: #dbeafe;
+      }
+
+      .img-drop-box {
+        border: 2px dashed #93c5fd;
+        background: var(--primary-light);
+        border-radius: 10px;
+        padding: 24px;
+        text-align: center;
+        cursor: pointer;
+        margin-bottom: 14px;
+      }
+
+      .img-preview-wrap {
+        text-align: center;
+        background: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 12px;
+        margin-bottom: 14px;
+      }
+
+      .img-preview-wrap img {
+        max-width: 100%;
+        max-height: 360px;
+        border-radius: 8px;
+        object-fit: contain;
+      }
+
+      .step-nav-footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+        margin-top: 22px;
+        padding-top: 16px;
+        border-top: 1px solid #e2e8f0;
+      }
+
+      /* ================= 7. 完整文件預覽與列印 A4 樣式 ================= */
+      .report-sheet {
+        background: #fff;
+        border: 1px solid #cbd5e1;
+        border-radius: 10px;
+        padding: 28px 32px;
+        max-width: 900px;
+        margin: 0 auto;
+      }
+
+      .report-header {
+        text-align: center;
+        border-bottom: 2px solid #0f172a;
+        padding-bottom: 12px;
+        margin-bottom: 18px;
+      }
+
+      .report-header h2 {
+        margin: 0 0 4px;
+        font-size: 22px;
+      }
+
+      .report-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 16px;
+        font-size: 14px;
+      }
+
+      .report-table th,
+      .report-table td {
+        border: 1px solid #94a3b8;
+        padding: 8px 10px;
+        text-align: left;
+        vertical-align: top;
+      }
+
+      .report-table th {
+        background: #f1f5f9;
+        width: 18%;
+        font-weight: 700;
+        color: #1e293b;
+      }
+
+      .report-images {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px;
+        margin-top: 14px;
+      }
+
+      .report-img-box {
+        border: 1px solid #94a3b8;
+        border-radius: 8px;
+        padding: 10px;
+        text-align: center;
+      }
+
+      .report-img-box img {
+        max-width: 100%;
+        max-height: 240px;
+        object-fit: contain;
+      }
+
+      /* 吐司通知 */
+      .toast {
+        position: fixed;
+        bottom: 24px;
+        right: 24px;
+        background: #0f172a;
+        color: #fff;
+        padding: 11px 18px;
+        border-radius: 8px;
+        font-size: 14px;
+        box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+        opacity: 0;
+        transform: translateY(10px);
+        pointer-events: none;
+        transition: all 0.25s ease;
+        z-index: 999;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+
+      @media print {
+        header,
+        .no-print {
+          display: none !important;
+        }
+        body {
+          background: #fff;
+        }
+        main {
+          margin: 0;
+          padding: 0;
+          max-width: 100%;
+        }
+        .report-sheet {
+          border: none;
+          padding: 0;
+          max-width: 100%;
+        }
+      }
+
+      @media (max-width: 640px) {
+        .report-images {
+          grid-template-columns: 1fr;
+        }
+        .card {
+          padding: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 共用隱藏檔案選擇器（供步驟一與步驟二直接上傳謄本／電傳檔） -->
+    <input
+      type="file"
+      id="sharedTranscriptInput"
+      accept=".pdf,image/png,image/jpeg,image/jpg,image/webp"
+      multiple
+      hidden
+    />
+
+    <!-- ================= 頂部固定導覽列 ================= -->
+    <header>
+      <div class="header-inner">
+        <div class="brand" onclick="switchView('home')">
+          <span class="brand-badge">不動產工作台 V11</span>
+          <h1>物件資料表與說明書整合系統</h1>
+        </div>
+        <div class="header-actions">
+          <button
+            type="button"
+            class="btn-outline btn-sm"
+            onclick="switchView('home')"
+          >
+            回首頁總覽
+          </button>
+          <button
+            type="button"
+            class="btn-primary btn-sm"
+            onclick="openReportPreview()"
+          >
+            統一匯出／列印 PDF 報告
+          </button>
+          <button
+            type="button"
+            class="btn-success btn-sm"
+            onclick="exportToExcel()"
+          >
+            統一匯出 Excel (.xlsx)
+          </button>
+          <button
+            type="button"
+            class="btn-danger-outline btn-sm"
+            onclick="deleteAllDataAndRestart()"
+          >
+            全部清除重來
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main>
+      <!-- ================= 首頁：七大步驟入口總覽 ================= -->
+      <section id="view-home" class="view-section active">
+        <div class="hero-banner">
+          <div class="hero-info">
+            <h2>請依序點選下方 7 個項目完成物件建檔</h2>
+            <p>
+              步驟一與步驟二可直接上傳謄本或電傳檔案自動帶入欄位；七項完成後，可直接統一匯出
+              Excel 或 PDF 說明書。
+            </p>
+          </div>
+          <div class="progress-pill" id="homeProgressBadge">
+            完成進度：0 / 7 項
+          </div>
+        </div>
+
+        <div class="steps-grid" id="homeStepsGrid"></div>
+
+        <div class="excel-footnote">
+          <strong>附註：</strong>EXCEL版本不同 ，不支援格局圖，位置圖匯入功能。
+        </div>
+
+        <div class="reset-bar no-print">
+          <div style="font-size: 13px; color: var(--text-muted)">
+            <strong>資料清除選項：</strong
+            >可只清空本物件並保留經紀業資料，或一鍵刪除全部資料重來。
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button
+              type="button"
+              class="btn-danger-outline btn-sm"
+              onclick="resetCurrentCase()"
+            >
+              清空本物件（保留經紀業資訊）
+            </button>
+            <button
+              type="button"
+              class="btn-danger btn-sm"
+              onclick="deleteAllDataAndRestart()"
+            >
+              全部清除，刪除重來
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 分頁一：坪數計算 ================= -->
+      <section id="view-step1" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">
+                一、坪數與持分計算（含土地分區現值與建物類型）
+              </h2>
+              <div class="card-subtitle">
+                土地可算持分並填寫使用分區／公告現值；建物分為「透天」與「公寓/大樓」兩種模式
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-outline btn-sm"
+              onclick="switchView('home')"
+            >
+              回首頁
+            </button>
+          </div>
+
+          <div
+            class="transcript-upload-box"
+            id="dropBoxStep1"
+            onclick="triggerTranscriptUpload()"
+          >
+            <p style="margin: 0 0 4px; font-weight: 700; color: var(--primary)">
+              點擊上傳謄本或電傳檔案（支援多選 PDF /
+              圖片，自動填入步驟一與步驟二）
+            </p>
+            <p style="margin: 0; font-size: 13px; color: var(--text-muted)">
+              可同時選取「土地標示部 +
+              所有權部」或建物謄本，系統會自動抓取平方公尺、持分、使用分區與公告現值
+            </p>
+          </div>
+
+          <div class="parse-status-note" id="transcriptStatusBox">
+            <strong>謄本讀取狀態：</strong
+            >尚未上傳檔案。您也可以直接在下方欄位輸入，或貼上謄本純文字解析。
+          </div>
+
+          <div class="detected-areas-bar" id="detectedAreasBar"></div>
+
+          <!-- 土地區塊 -->
+          <div class="sub-box">
+            <p class="sub-box-title">
+              土地部分：持分快速計算、使用分區與公告現值
+            </p>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="calcLandTotalSqm">1. 土地標示部總面積 (㎡)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  id="calcLandTotalSqm"
+                  placeholder="例：529.95"
+                />
+              </div>
+              <div class="form-group">
+                <label for="calcLandShareInput"
+                  >2. 所有權部持分（可用 + 號加總多筆）</label
+                >
+                <input
+                  type="text"
+                  id="calcLandShareInput"
+                  placeholder="例：3分之1 + 15分之6 或 1/3 或 全部"
+                />
+              </div>
+              <div class="form-group" style="justify-content: flex-end">
+                <button
+                  type="button"
+                  class="btn-primary"
+                  onclick="applyLandShareCalc()"
+                >
+                  套用算出來的土地持分面積
+                </button>
+              </div>
+            </div>
+
+            <div class="form-grid" style="margin-top: 12px">
+              <div class="form-group">
+                <label for="f_landSqm">土地持分面積 (㎡)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  id="f_landSqm"
+                  data-field="landSqm"
+                  placeholder="0.00"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f_zoning_step1">使用分區 / 使用地類別</label>
+                <input
+                  type="text"
+                  id="f_zoning_step1"
+                  data-field="zoning"
+                  placeholder="例：鄉村區 / 乙種建築用地 / 第三種住宅區"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f_govValue_step1">公告土地現值 / 公告地價</label>
+                <input
+                  type="text"
+                  id="f_govValue_step1"
+                  data-field="govValue"
+                  placeholder="例：114年公告現值 4,800 元/㎡"
+                />
+              </div>
+            </div>
+
+            <div
+              style="margin-top: 8px; font-size: 13px; color: var(--text-muted)"
+              id="landShareHint"
+            >
+              提示：輸入總面積與持分後點擊套用，系統會自動計算持分平方公尺與坪數並填入下方。
+            </div>
+          </div>
+
+          <!-- 建物區塊（透天 vs 公寓/大樓） -->
+          <div class="sub-box">
+            <p class="sub-box-title">建物部分：請選擇建物型態</p>
+
+            <div class="building-mode-bar">
+              <button
+                type="button"
+                class="mode-pill-btn active"
+                id="btnModeTownhouse"
+                onclick="setBuildingMode('透天')"
+              >
+                選項一：透天（主建物、附屬建物、其他）
+              </button>
+              <button
+                type="button"
+                class="mode-pill-btn"
+                id="btnModeCondo"
+                onclick="setBuildingMode('公寓/大樓')"
+              >
+                選項二：公寓/大樓（主建物、附屬建物、公設總坪數算持分、其他）
+              </button>
+            </div>
+
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="f_mainSqm">主建物面積 (㎡，純土地填 0)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  id="f_mainSqm"
+                  data-field="mainSqm"
+                  placeholder="0.00"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f_annexSqm"
+                  >附屬建物面積 (㎡，陽台/雨遮/平台)</label
+                >
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  id="f_annexSqm"
+                  data-field="annexSqm"
+                  placeholder="0.00"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f_otherSqm">其他面積 (㎡，騎樓/夾層/增建等)</label>
+                <input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  id="f_otherSqm"
+                  data-field="otherSqm"
+                  placeholder="0.00"
+                />
+              </div>
+              <div class="form-group">
+                <label for="f_otherNote">其他項目說明（用途或備註）</label>
+                <input
+                  type="text"
+                  id="f_otherNote"
+                  data-field="otherNote"
+                  placeholder="例：騎樓 / 露台 / 增建空間"
+                />
+              </div>
+            </div>
+
+            <!-- 選項二：公寓/大樓 公設總坪數再計算持分 -->
+            <div
+              class="common-share-panel"
+              id="condoCommonPanel"
+              style="display: none"
+            >
+              <p class="sub-box-title" style="margin-bottom: 8px">
+                公寓/大樓公設計算：公設總坪數 × 持分比例
+              </p>
+              <div class="form-grid">
+                <div class="form-group">
+                  <label for="f_commonTotalPing"
+                    >公設總坪數（坪，可與公設總面積擇一填寫）</label
+                  >
+                  <input
+                    type="number"
+                    step="0.0001"
+                    min="0"
+                    id="f_commonTotalPing"
+                    data-field="commonTotalPing"
+                    placeholder="例：120.5"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="f_commonTotalSqm"
+                    >或公設總面積 (㎡，自動換算總坪數)</label
+                  >
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    id="f_commonTotalSqm"
+                    data-field="commonTotalSqm"
+                    placeholder="例：398.35"
+                  />
+                </div>
+                <div class="form-group">
+                  <label for="f_commonShareInput"
+                    >公設持分（支援分數如 1/50、100分之3 或小數如 0.02）</label
+                  >
+                  <input
+                    type="text"
+                    id="f_commonShareInput"
+                    data-field="commonShareInput"
+                    placeholder="例：1/50 或 0.02 或 100分之2"
+                  />
+                </div>
+                <div class="form-group" style="justify-content: flex-end">
+                  <button
+                    type="button"
+                    class="btn-primary"
+                    onclick="applyCondoCommonShare()"
+                  >
+                    計算並套用公設持分
+                  </button>
+                </div>
+              </div>
+              <div class="form-grid" style="margin-top: 10px">
+                <div class="form-group">
+                  <label for="f_commonSqm"
+                    >公設持分面積 (㎡，自動帶入或可手動調整)</label
+                  >
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    id="f_commonSqm"
+                    data-field="commonSqm"
+                    placeholder="0.00"
+                  />
+                </div>
+                <div
+                  class="form-group full-width"
+                  style="justify-content: flex-end"
+                >
+                  <div
+                    style="font-size: 13px; color: var(--text-muted)"
+                    id="condoCommonHint"
+                  >
+                    提示：輸入「公設總坪數」（或公設總面積）與「公設持分」，系統會自動算出公設持分坪數與
+                    ㎡。
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <details
+            style="
+              margin-bottom: 18px;
+              border: 1px solid #e2e8f0;
+              border-radius: 8px;
+              padding: 10px 14px;
+              background: #fff;
+            "
+          >
+            <summary
+              style="
+                cursor: pointer;
+                font-size: 14px;
+                font-weight: 600;
+                color: var(--primary);
+              "
+            >
+              檢視或貼上謄本／電傳純文字（可確認檔案讀出的原始文字，或手動貼上重新解析）
+            </summary>
+            <textarea
+              id="step1PasteText"
+              rows="5"
+              style="
+                width: 100%;
+                margin-top: 10px;
+                padding: 10px;
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                font-size: 13px;
+              "
+              placeholder="上傳檔案後文字會顯示在這裡；您也可以直接貼上謄本文字後按下方按鈕解析..."
+            ></textarea>
+            <div
+              style="
+                margin-top: 8px;
+                display: flex;
+                justify-content: flex-end;
+                gap: 8px;
+                flex-wrap: wrap;
+              "
+            >
+              <button
+                type="button"
+                class="btn-danger-outline btn-sm"
+                onclick="clearTranscriptBuffer()"
+              >
+                清空謄本文字
+              </button>
+              <button
+                type="button"
+                class="btn-outline btn-sm"
+                onclick="parsePastedTranscript()"
+              >
+                依據上方文字重新解析
+              </button>
+            </div>
+          </details>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="f_askingPrice">開價總價（萬元，用於試算單價）</label>
+              <input
+                type="number"
+                step="1"
+                min="0"
+                id="f_askingPrice"
+                data-field="askingPrice"
+                placeholder="例：880"
+              />
+            </div>
+          </div>
+
+          <div class="calc-dashboard">
+            <div class="calc-item">
+              <span class="calc-label">土地持分坪數</span>
+              <span class="calc-value" id="d_landPing">0.00 坪</span>
+            </div>
+            <div class="calc-item">
+              <span class="calc-label">主建物坪數</span>
+              <span class="calc-value" id="d_mainPing">0.00 坪</span>
+            </div>
+            <div class="calc-item">
+              <span class="calc-label">附屬建物坪數</span>
+              <span class="calc-value" id="d_annexPing">0.00 坪</span>
+            </div>
+            <div class="calc-item" id="d_commonItem">
+              <span class="calc-label">公設持分坪數</span>
+              <span class="calc-value" id="d_commonPing">0.00 坪</span>
+            </div>
+            <div class="calc-item">
+              <span class="calc-label">其他坪數</span>
+              <span class="calc-value" id="d_otherPing">0.00 坪</span>
+            </div>
+            <div class="calc-item">
+              <span class="calc-label">總建坪</span>
+              <span class="calc-value" id="d_totalPing">0.00 坪</span>
+            </div>
+            <div class="calc-item">
+              <span class="calc-label" id="d_unitLabel">推算單價（萬/坪）</span>
+              <span class="calc-value" id="d_unitPrice">-</span>
+            </div>
+          </div>
+
+          <div class="step-nav-footer">
+            <button
+              type="button"
+              class="btn-outline"
+              onclick="switchView('home')"
+            >
+              儲存並回首頁
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              onclick="switchView('step2')"
+            >
+              下一步：二、建物或土地資訊 →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 分頁二：建物或土地資訊 ================= -->
+      <section id="view-step2" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">二、建物或土地資訊</h2>
+              <div class="card-subtitle">
+                可在此直接上傳謄本／電傳檔自動帶入地段地號、分區與產權資訊，並手動核對調整
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-outline btn-sm"
+              onclick="switchView('home')"
+            >
+              回首頁
+            </button>
+          </div>
+
+          <div
+            class="transcript-upload-box"
+            id="dropBoxStep2"
+            onclick="triggerTranscriptUpload()"
+          >
+            <p style="margin: 0 0 4px; font-weight: 700; color: var(--primary)">
+              點擊上傳謄本或電傳檔案（支援多選 PDF /
+              圖片，自動填入下方標示與產權欄位）
+            </p>
+            <p style="margin: 0; font-size: 13px; color: var(--text-muted)">
+              與步驟一共用同一份解析文字，上傳一次即可同步更新面積與標示資料
+            </p>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="f_caseType">物件類型</label>
+              <select id="f_caseType" data-field="caseType">
+                <option value="房地/建物">
+                  房地 / 建物（透天、公寓、大樓、華廈）
+                </option>
+                <option value="純土地">純土地（建地、農地、工業地）</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="f_caseName">案名 / 物件標題 *</label>
+              <input
+                type="text"
+                id="f_caseName"
+                data-field="caseName"
+                placeholder="例：里港中萬甲段乙種建地 / 高鐵三房平車"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_landSection">地段地號</label>
+              <input
+                type="text"
+                id="f_landSection"
+                data-field="landSection"
+                placeholder="例：屏東縣里港鄉 0277 中萬甲段 0438-0000"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_buildingNo">建號（純土地免填）</label>
+              <input
+                type="text"
+                id="f_buildingNo"
+                data-field="buildingNo"
+                placeholder="例：00300-000"
+              />
+            </div>
+            <div class="form-group full-width">
+              <label for="f_address">門牌地址或土地位置描述</label>
+              <input
+                type="text"
+                id="f_address"
+                data-field="address"
+                placeholder="例：高雄市左營區高鐵路XXX號8樓 / 屏東縣里港鄉中萬甲段0438地號"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_buildDate">建築完成日期（民國年月日）</label>
+              <input
+                type="text"
+                id="f_buildDate"
+                data-field="buildDate"
+                placeholder="例：民國105年06月15日"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_houseAge">屋齡（輸入建築完成日可自動推算）</label>
+              <input
+                type="text"
+                id="f_houseAge"
+                data-field="houseAge"
+                placeholder="例：10 年"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_floorInfo">所在樓層 / 總樓層</label>
+              <input
+                type="text"
+                id="f_floorInfo"
+                data-field="floorInfo"
+                placeholder="例：8樓 / 地上15層、地下3層"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_mainPurpose">主要用途 / 使用地類別</label>
+              <input
+                type="text"
+                id="f_mainPurpose"
+                data-field="mainPurpose"
+                placeholder="例：住家用 / 乙種建築用地"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_mainMaterial">主要建材</label>
+              <input
+                type="text"
+                id="f_mainMaterial"
+                data-field="mainMaterial"
+                placeholder="例：鋼筋混凝土造 (RC)"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_ownerShareInfo"
+                >所有權人 / 登記原因 / 權利範圍</label
+              >
+              <input
+                type="text"
+                id="f_ownerShareInfo"
+                data-field="ownerShareInfo"
+                placeholder="例：繼承，持分 3/1 + 15/6"
+              />
+            </div>
+            <div class="form-group full-width">
+              <label for="f_encumbrance">他項權利設定（抵押權等）</label>
+              <input
+                type="text"
+                id="f_encumbrance"
+                data-field="encumbrance"
+                placeholder="例：無他項權利設定 / 有（最高限額抵押權）"
+              />
+            </div>
+          </div>
+
+          <div class="step-nav-footer">
+            <button
+              type="button"
+              class="btn-outline"
+              onclick="switchView('step1')"
+            >
+              ← 上一步：一、坪數計算
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              onclick="switchView('step3')"
+            >
+              下一步：三、其他事項 →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 分頁三：其他事項 ================= -->
+      <section id="view-step3" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">
+                三、其他事項（建設公司、大樓名稱、捷運、生活機能與一年內交易提醒）
+              </h2>
+              <div class="card-subtitle">
+                補充建商／社區資訊、周邊機能與交易年限提醒
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-outline btn-sm"
+              onclick="switchView('home')"
+            >
+              回首頁
+            </button>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="f_builderName">建設公司</label>
+              <input
+                type="text"
+                id="f_builderName"
+                data-field="builderName"
+                placeholder="例：○○建設股份有限公司"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_buildingName">大樓／社區名稱</label>
+              <input
+                type="text"
+                id="f_buildingName"
+                data-field="buildingName"
+                placeholder="例：○○雙星大樓 / ○○臻鑽社區"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_mrtType">捷運 / 軌道類型</label>
+              <select id="f_mrtType" data-field="mrtType">
+                <option value="">請選擇或留白</option>
+                <option value="捷運站">
+                  捷運站（紅線／橘線／文湖線／淡水信義線等）
+                </option>
+                <option value="輕軌站">
+                  輕軌站（高雄輕軌／安坑輕軌／淡海輕軌等）
+                </option>
+                <option value="台鐵／高鐵站">台鐵／高鐵站</option>
+                <option value="無鄰近捷運">無鄰近捷運</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="f_mrtStation">鄰近捷運站名與步行／車程距離</label>
+              <input
+                type="text"
+                id="f_mrtStation"
+                data-field="mrtStation"
+                placeholder="例：R16 左營站（步行約 6 分鐘）/ 巨蛋站（開車約 5 分鐘）"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_layout">格局（幾房幾廳幾衛 / 陽台）</label>
+              <input
+                type="text"
+                id="f_layout"
+                data-field="layout"
+                placeholder="例：3房2廳2衛2陽台"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_facing">坐向（大門 / 落地窗朝向）</label>
+              <input
+                type="text"
+                id="f_facing"
+                data-field="facing"
+                placeholder="例：坐北朝南"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_parking">車位資訊（類型 / 樓層 / 編號）</label>
+              <input
+                type="text"
+                id="f_parking"
+                data-field="parking"
+                placeholder="例：B2 坡道平面車位（編號 128）"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_mgmtFee">管理費（元/月 或 元/坪）</label>
+              <input
+                type="text"
+                id="f_mgmtFee"
+                data-field="mgmtFee"
+                placeholder="例：2,500 元/月"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_school">學區（國小 / 國中）</label>
+              <input
+                type="text"
+                id="f_school"
+                data-field="school"
+                placeholder="例：新光國小、左營國中"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_park">鄰近公園綠地</label>
+              <input
+                type="text"
+                id="f_park"
+                data-field="park"
+                placeholder="例：步行 3 分鐘到原生植物園"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_market">鄰近市場 / 商圈</label>
+              <input
+                type="text"
+                id="f_market"
+                data-field="market"
+                placeholder="例：自由黃昏市場、漢神巨蛋商圈"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_loanInfo"
+                >貸款與現況備註（租約 / 空屋 / 交屋條件）</label
+              >
+              <input
+                type="text"
+                id="f_loanInfo"
+                data-field="loanInfo"
+                placeholder="例：現況空屋、隨時可看、可配合銀行貸款"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_zoning_step3">使用分區（土地分區）</label>
+              <input
+                type="text"
+                id="f_zoning_step3"
+                data-field="zoning"
+                placeholder="例：鄉村區 / 乙種建築用地 / 第三種住宅區"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_govValue_step3">公告土地現值 / 公告地價</label>
+              <input
+                type="text"
+                id="f_govValue_step3"
+                data-field="govValue"
+                placeholder="例：114年公告現值 4,800 元/㎡"
+              />
+            </div>
+          </div>
+
+          <div class="special-notice-box">
+            <p class="special-notice-title">特別注意事項：是否為一年內交易</p>
+            <div class="form-grid">
+              <div class="form-group">
+                <label for="f_withinOneYear"
+                  >是否為一年內交易（依取得／登記日期起算）</label
+                >
+                <select id="f_withinOneYear" data-field="withinOneYear">
+                  <option value="">請選擇或確認</option>
+                  <option value="否（逾一年）">否（逾一年）</option>
+                  <option value="是（一年內交易）">是（一年內交易）</option>
+                  <option value="待向地政／屋主確認">待向地政／屋主確認</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="f_withinOneYearNote">取得日期與交易提醒備註</label>
+                <input
+                  type="text"
+                  id="f_withinOneYearNote"
+                  data-field="withinOneYearNote"
+                  placeholder="例：115年X月X日取得，請留意持有期間稅務與委售條件"
+                />
+              </div>
+            </div>
+            <div
+              style="
+                margin-top: 8px;
+                font-size: 12.5px;
+                color: var(--warning-text);
+              "
+            >
+              提醒：若屬一年內取得或短期移轉物件，請務必核對登記謄本取得日期、取得成本與相關稅賦／合約約定，向買賣雙方完整說明。
+            </div>
+          </div>
+
+          <div class="step-nav-footer">
+            <button
+              type="button"
+              class="btn-outline"
+              onclick="switchView('step2')"
+            >
+              ← 上一步：二、建物或土地資訊
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              onclick="switchView('step4')"
+            >
+              下一步：四、物件特色 →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 分頁四：物件特色 ================= -->
+      <section id="view-step4" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">四、物件特色與銷售說明</h2>
+              <div class="card-subtitle">
+                可點選常用賣點標籤快速加入，或一鍵依據前三頁資料自動產生文案初稿
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-outline btn-sm"
+              onclick="switchView('home')"
+            >
+              回首頁
+            </button>
+          </div>
+
+          <div class="chip-group">
+            <button
+              type="button"
+              class="chip-btn"
+              onclick="appendFeatureChip('格局方正、採光通風極佳')"
+            >
+              + 格局方正採光佳
+            </button>
+            <button
+              type="button"
+              class="chip-btn"
+              onclick="appendFeatureChip('雙衛浴開窗、乾濕分離不潮濕')"
+            >
+              + 雙衛浴開窗
+            </button>
+            <button
+              type="button"
+              class="chip-btn"
+              onclick="appendFeatureChip('近捷運站／交通便利，通勤出遊省時')"
+            >
+              + 近捷運站
+            </button>
+            <button
+              type="button"
+              class="chip-btn"
+              onclick="appendFeatureChip('明星學區旁、孩子就學接送輕鬆')"
+            >
+              + 明星學區
+            </button>
+            <button
+              type="button"
+              class="chip-btn"
+              onclick="
+                appendFeatureChip('地形方正、臨路寬敞好規劃，自用投資皆宜')
+              "
+            >
+              + 地形方正臨路
+            </button>
+            <button
+              type="button"
+              class="chip-btn"
+              onclick="generateFeatureDraft()"
+            >
+              自動彙整前三頁重點生成文案
+            </button>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="f_features"
+              >物件特色說明（將完整呈現於物件說明書與 Excel 表格中）</label
+            >
+            <textarea
+              id="f_features"
+              data-field="features"
+              rows="7"
+              placeholder="請輸入物件核心賣點、屋況優勢、周邊發展潛力..."
+            ></textarea>
+          </div>
+
+          <div class="step-nav-footer">
+            <button
+              type="button"
+              class="btn-outline"
+              onclick="switchView('step3')"
+            >
+              ← 上一步：三、其他事項
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              onclick="switchView('step5')"
+            >
+              下一步：五、不動產經紀業資訊 →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 分頁五：不動產經紀業資訊 ================= -->
+      <section id="view-step5" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">五、不動產經紀業資訊</h2>
+              <div class="card-subtitle">
+                依法規揭露之經紀業與服務人員資訊（清空本物件時會保留此頁；點選「全部清除重來」則會一併清空）
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-outline btn-sm"
+              onclick="switchView('home')"
+            >
+              回首頁
+            </button>
+          </div>
+
+          <div class="form-grid">
+            <div class="form-group">
+              <label for="f_agencyName">不動產經紀業名稱（公司全銜）</label>
+              <input
+                type="text"
+                id="f_agencyName"
+                data-field="agencyName"
+                placeholder="例：○○不動產仲介經紀有限公司"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_branchName">加盟品牌 / 分店名稱</label>
+              <input
+                type="text"
+                id="f_branchName"
+                data-field="branchName"
+                placeholder="例：○○房屋 高雄○○加盟店"
+              />
+            </div>
+            <div class="form-group full-width">
+              <label for="f_agencyAddress">營業處所地址</label>
+              <input
+                type="text"
+                id="f_agencyAddress"
+                data-field="agencyAddress"
+                placeholder="例：高雄市○○區○○路XXX號"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_brokerInfo">不動產經紀人姓名與證號</label>
+              <input
+                type="text"
+                id="f_brokerInfo"
+                data-field="brokerInfo"
+                placeholder="例：王○○（108）高市字第00XXXX號"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_agentName">營業員姓名與證號</label>
+              <input
+                type="text"
+                id="f_agentName"
+                data-field="agentName"
+                placeholder="例：陳○○（113）登字第XXXXXX號"
+              />
+            </div>
+            <div class="form-group">
+              <label for="f_agentPhone">服務專線 / LINE ID</label>
+              <input
+                type="text"
+                id="f_agentPhone"
+                data-field="agentPhone"
+                placeholder="例：0912-345-678（LINE 同手機）"
+              />
+            </div>
+          </div>
+
+          <div class="step-nav-footer">
+            <button
+              type="button"
+              class="btn-outline"
+              onclick="switchView('step4')"
+            >
+              ← 上一步：四、物件特色
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              onclick="switchView('step6')"
+            >
+              下一步：六、格局圖 →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 分頁六：格局圖 ================= -->
+      <section id="view-step6" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">六、格局圖上傳與說明</h2>
+              <div class="card-subtitle">
+                支援 PNG / JPG 格局圖，將自動排版進物件說明書
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-outline btn-sm"
+              onclick="switchView('home')"
+            >
+              回首頁
+            </button>
+          </div>
+
+          <div
+            class="img-drop-box"
+            onclick="document.getElementById('floorPlanInput').click()"
+          >
+            <input
+              type="file"
+              id="floorPlanInput"
+              accept="image/*"
+              hidden
+              onchange="
+                handleImageUpload(event, 'floorPlanImg', 'floorPlanPreview')
+              "
+            />
+            <p style="margin: 0 0 4px; font-weight: 700; color: var(--primary)">
+              點擊上傳格局圖圖片
+            </p>
+            <p style="margin: 0; font-size: 13px; color: var(--text-muted)">
+              建議上傳清晰平面格局圖，系統會自動壓縮以便保存在瀏覽器中
+            </p>
+          </div>
+
+          <div
+            class="img-preview-wrap"
+            id="floorPlanPreviewWrap"
+            style="display: none"
+          >
+            <img id="floorPlanPreview" src="" alt="格局圖預覽" />
+            <div style="margin-top: 8px">
+              <button
+                type="button"
+                class="btn-danger-outline btn-sm"
+                onclick="removeImage('floorPlanImg', 'floorPlanPreview')"
+              >
+                移除格局圖
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="f_floorPlanNote"
+              >格局圖補充說明（面寬、深度、動線或增建說明）</label
+            >
+            <input
+              type="text"
+              id="f_floorPlanNote"
+              data-field="floorPlanNote"
+              placeholder="例：室內動線流暢、前後雙陽台、無走道浪費空間"
+            />
+          </div>
+
+          <div class="excel-footnote">
+            <strong>附註：</strong>EXCEL版本不同
+            ，不支援格局圖，位置圖匯入功能。
+          </div>
+
+          <div class="step-nav-footer">
+            <button
+              type="button"
+              class="btn-outline"
+              onclick="switchView('step5')"
+            >
+              ← 上一步：五、不動產經紀業資訊
+            </button>
+            <button
+              type="button"
+              class="btn-primary"
+              onclick="switchView('step7')"
+            >
+              下一步：七、位置圖 →
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 分頁七：位置圖 ================= -->
+      <section id="view-step7" class="view-section">
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">七、位置圖與地籍／街景示意圖</h2>
+              <div class="card-subtitle">
+                上傳 Google 地圖截圖、地籍圖或空拍標示圖，完成後即可統一匯出
+              </div>
+            </div>
+            <button
+              type="button"
+              class="btn-outline btn-sm"
+              onclick="switchView('home')"
+            >
+              回首頁
+            </button>
+          </div>
+
+          <div
+            class="img-drop-box"
+            onclick="document.getElementById('locationMapInput').click()"
+          >
+            <input
+              type="file"
+              id="locationMapInput"
+              accept="image/*"
+              hidden
+              onchange="
+                handleImageUpload(event, 'locationMapImg', 'locationMapPreview')
+              "
+            />
+            <p style="margin: 0 0 4px; font-weight: 700; color: var(--primary)">
+              點擊上傳位置圖 / 地籍圖圖片
+            </p>
+            <p style="margin: 0; font-size: 13px; color: var(--text-muted)">
+              支援手機或電腦地圖截圖直接上傳
+            </p>
+          </div>
+
+          <div
+            class="img-preview-wrap"
+            id="locationMapPreviewWrap"
+            style="display: none"
+          >
+            <img id="locationMapPreview" src="" alt="位置圖預覽" />
+            <div style="margin-top: 8px">
+              <button
+                type="button"
+                class="btn-danger-outline btn-sm"
+                onclick="removeImage('locationMapImg', 'locationMapPreview')"
+              >
+                移除位置圖
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group full-width">
+            <label for="f_locationMapNote"
+              >交通與地理位置說明（距離交流道、車站、主要幹道距離）</label
+            >
+            <input
+              type="text"
+              id="f_locationMapNote"
+              data-field="locationMapNote"
+              placeholder="例：距離國道3號交流道約 5 分鐘車程，緊鄰 10 米計畫道路"
+            />
+          </div>
+
+          <div class="excel-footnote">
+            <strong>附註：</strong>EXCEL版本不同
+            ，不支援格局圖，位置圖匯入功能。
+          </div>
+
+          <div class="step-nav-footer">
+            <button
+              type="button"
+              class="btn-outline"
+              onclick="switchView('step6')"
+            >
+              ← 上一步：六、格局圖
+            </button>
+            <div style="display: flex; gap: 8px; flex-wrap: wrap">
+              <button
+                type="button"
+                class="btn-success"
+                onclick="exportToExcel()"
+              >
+                統一匯出 Excel (.xlsx)
+              </button>
+              <button
+                type="button"
+                class="btn-primary"
+                onclick="openReportPreview()"
+              >
+                統一匯出／列印 PDF 說明書 →
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= 統一匯出預覽頁：A4 物件說明書（可列印 / 另存 PDF） ================= -->
+      <section id="view-report" class="view-section">
+        <div
+          class="card no-print"
+          style="
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+          "
+        >
+          <div>
+            <strong>完整物件說明書預覽（已整合七個頁面所有資料）</strong>
+            <div style="font-size: 13px; color: var(--text-muted)">
+              點擊右側「列印 / 另存 PDF」即可輸出乾淨的 A4 報告，或同時匯出
+              Excel 表格。
+            </div>
+          </div>
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <button
+              type="button"
+              class="btn-outline"
+              onclick="switchView('home')"
+            >
+              返回首頁
+            </button>
+            <button type="button" class="btn-success" onclick="exportToExcel()">
+              匯出 Excel (.xlsx)
+            </button>
+            <button type="button" class="btn-primary" onclick="window.print()">
+              列印 / 另存 PDF
+            </button>
+          </div>
+        </div>
+
+        <div class="report-sheet" id="reportSheetContent"></div>
+      </section>
+    </main>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+      /* ================= 1. 初始化設定、資料模型與 localStorage ================= */
+      const STORAGE_KEY = "realtor_7steps_workspace_v11";
+      const SQM_TO_PING = 0.3025;
+      const PING_TO_SQM = 1 / 0.3025;
+      const EXCEL_IMG_NOTE = "EXCEL版本不同 ，不支援格局圖，位置圖匯入功能。";
+
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc =
+          "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      }
+
+      const defaultData = {
+        buildingMode: "透天",
+        landSqm: "",
+        mainSqm: "",
+        annexSqm: "",
+        otherSqm: "",
+        otherNote: "",
+        commonTotalPing: "",
+        commonTotalSqm: "",
+        commonShareInput: "",
+        commonSqm: "",
+        askingPrice: "",
+        caseType: "房地/建物",
+        caseName: "",
+        landSection: "",
+        buildingNo: "",
+        address: "",
+        buildDate: "",
+        houseAge: "",
+        floorInfo: "",
+        mainPurpose: "",
+        mainMaterial: "",
+        ownerShareInfo: "",
+        encumbrance: "",
+        builderName: "",
+        buildingName: "",
+        mrtType: "",
+        mrtStation: "",
+        layout: "",
+        facing: "",
+        parking: "",
+        mgmtFee: "",
+        school: "",
+        park: "",
+        market: "",
+        loanInfo: "",
+        zoning: "",
+        govValue: "",
+        withinOneYear: "",
+        withinOneYearNote: "",
+        features: "",
+        agencyName: "",
+        branchName: "",
+        agencyAddress: "",
+        brokerInfo: "",
+        agentName: "",
+        agentPhone: "",
+        floorPlanImg: "",
+        floorPlanNote: "",
+        locationMapImg: "",
+        locationMapNote: "",
+      };
+
+      let state = { ...defaultData };
+
+      function getMrtSummary() {
+        const parts = [state.mrtType, state.mrtStation].filter(
+          (v) => v && String(v).trim(),
+        );
+        return parts.join("：");
+      }
+
+      function getOneYearSummary() {
+        const parts = [state.withinOneYear, state.withinOneYearNote].filter(
+          (v) => v && String(v).trim(),
+        );
+        return parts.join("｜");
+      }
+
+      function loadState() {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY);
+          if (saved) {
+            state = { ...defaultData, ...JSON.parse(saved) };
+          }
+        } catch (e) {
+          console.warn("讀取儲存資料失敗", e);
+        }
+        setBuildingMode(state.buildingMode || "透天", false);
+        syncStateToInputs();
+        updateAllCalculations();
+        renderHomeCards();
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {
+          showToast("瀏覽器儲存空間已滿（可能是圖片過大），建議移除或壓縮圖片");
+        }
+        renderHomeCards();
+      }
+
+      function showToast(msg) {
+        const t = document.getElementById("toast");
+        t.textContent = msg;
+        t.classList.add("show");
+        setTimeout(() => t.classList.remove("show"), 2600);
+      }
+
+      /* ================= 2. 分頁切換、建物模式切換與雙向同步 ================= */
+      function switchView(viewName) {
+        document
+          .querySelectorAll(".view-section")
+          .forEach((sec) => sec.classList.remove("active"));
+        const target = document.getElementById(`view-${viewName}`);
+        if (target) {
+          target.classList.add("active");
+          window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+        renderHomeCards();
+      }
+
+      function setBuildingMode(mode, shouldSave = true) {
+        state.buildingMode = mode === "公寓/大樓" ? "公寓/大樓" : "透天";
+        const isCondo = state.buildingMode === "公寓/大樓";
+
+        document
+          .getElementById("btnModeTownhouse")
+          .classList.toggle("active", !isCondo);
+        document
+          .getElementById("btnModeCondo")
+          .classList.toggle("active", isCondo);
+        document.getElementById("condoCommonPanel").style.display = isCondo
+          ? "block"
+          : "none";
+        document.getElementById("d_commonItem").style.display = isCondo
+          ? "flex"
+          : "none";
+
+        updateAllCalculations();
+        if (shouldSave) saveState();
+      }
+
+      function syncStateToInputs() {
+        document.querySelectorAll("[data-field]").forEach((el) => {
+          const key = el.getAttribute("data-field");
+          if (state[key] !== undefined && el.value !== state[key]) {
+            el.value = state[key];
+          }
+        });
+
+        if (state.floorPlanImg) {
+          document.getElementById("floorPlanPreview").src = state.floorPlanImg;
+          document.getElementById("floorPlanPreviewWrap").style.display =
+            "block";
+        } else {
+          document.getElementById("floorPlanPreviewWrap").style.display =
+            "none";
+        }
+
+        if (state.locationMapImg) {
+          document.getElementById("locationMapPreview").src =
+            state.locationMapImg;
+          document.getElementById("locationMapPreviewWrap").style.display =
+            "block";
+        } else {
+          document.getElementById("locationMapPreviewWrap").style.display =
+            "none";
+        }
+      }
+
+      document.querySelectorAll("[data-field]").forEach((el) => {
+        const evtName = el.tagName === "SELECT" ? "change" : "input";
+        el.addEventListener(evtName, (e) => {
+          const key = e.target.getAttribute("data-field");
+          state[key] = e.target.value;
+
+          document.querySelectorAll(`[data-field="${key}"]`).forEach((peer) => {
+            if (peer !== e.target && peer.value !== e.target.value) {
+              peer.value = e.target.value;
+            }
+          });
+
+          if (key === "buildDate") {
+            const m = e.target.value.match(/(\d{2,3})\s*年/);
+            if (m) {
+              const rocYear = parseInt(m[1], 10);
+              const nowRoc = new Date().getFullYear() - 1911;
+              if (rocYear > 0 && rocYear <= nowRoc) {
+                const age = nowRoc - rocYear;
+                state.houseAge = age === 0 ? "0（新成屋）" : `${age} 年`;
+                document.getElementById("f_houseAge").value = state.houseAge;
+              }
+            }
+          }
+
+          updateAllCalculations();
+          saveState();
+        });
+      });
+
+      /* ================= 3. 步驟一、步驟二共用謄本檔案上傳（PDF / 圖片 OCR） ================= */
+      const sharedTranscriptInput = document.getElementById(
+        "sharedTranscriptInput",
+      );
+
+      function triggerTranscriptUpload() {
+        sharedTranscriptInput.click();
+      }
+
+      ["dropBoxStep1", "dropBoxStep2"].forEach((boxId) => {
+        const box = document.getElementById(boxId);
+        if (!box) return;
+        box.addEventListener("dragover", (e) => {
+          e.preventDefault();
+          box.classList.add("dragover");
+        });
+        box.addEventListener("dragleave", () => {
+          box.classList.remove("dragover");
+        });
+        box.addEventListener("drop", (e) => {
+          e.preventDefault();
+          box.classList.remove("dragover");
+          if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+            processTranscriptFiles(e.dataTransfer.files);
+          }
+        });
+      });
+
+      sharedTranscriptInput.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files.length > 0) {
+          processTranscriptFiles(e.target.files);
+          sharedTranscriptInput.value = "";
+        }
+      });
+
+      async function extractPdfTextSafe(file) {
+        if (!window.pdfjsLib) {
+          throw new Error("PDF 解析元件未載入");
+        }
+        const arrayBuffer = await file.arrayBuffer();
+        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+        let text = "";
+
+        for (let p = 1; p <= pdf.numPages; p++) {
+          setTranscriptStatus(
+            `正在讀取「${file.name}」第 ${p}/${pdf.numPages} 頁...`,
+          );
+          const page = await pdf.getPage(p);
+          const content = await page.getTextContent();
+          let lastY = null;
+          let pageLine = "";
+          for (const item of content.items) {
+            const y = item.transform ? Math.round(item.transform[5]) : null;
+            if (lastY !== null && y !== null && Math.abs(y - lastY) > 4) {
+              pageLine += "\n";
+            }
+            pageLine += item.str + " ";
+            if (y !== null) lastY = y;
+          }
+          text += `\n--- [${file.name} 第${p}頁] ---\n` + pageLine;
+        }
+
+        const pureText = text.replace(/---.*---/g, "").trim();
+        if (pureText.length < 20 && window.Tesseract) {
+          text = "";
+          for (let p = 1; p <= pdf.numPages; p++) {
+            setTranscriptStatus(
+              `偵測到掃描影像，正在辨識「${file.name}」第 ${p}/${pdf.numPages} 頁...`,
+            );
+            const page = await pdf.getPage(p);
+            const viewport = page.getViewport({ scale: 2.2 });
+            const canvas = document.createElement("canvas");
+            const ctx = canvas.getContext("2d");
+            canvas.width = viewport.width;
+            canvas.height = viewport.height;
+            await page.render({ canvasContext: ctx, viewport }).promise;
+            text +=
+              `\n--- [${file.name} 第${p}頁 OCR] ---\n` +
+              (await runImageOcrSafe(canvas, `${file.name} 第${p}頁`));
+          }
+        }
+        return text;
+      }
+
+      async function runImageOcrSafe(source, label) {
+        if (!window.Tesseract) {
+          showToast("目前無法載入圖片辨識元件，請改貼上文字或輸入數值");
+          return "";
+        }
+        const worker = await Tesseract.createWorker("chi_tra", 1, {
+          logger: (m) => {
+            if (m.status === "recognizing text") {
+              setTranscriptStatus(
+                `圖片辨識中（${label}）：${Math.round(m.progress * 100)}%`,
+              );
+            }
+          },
+        });
+        const res = await worker.recognize(source);
+        await worker.terminate();
+        return res.data.text || "";
+      }
+
+      function setTranscriptStatus(msg) {
+        document.getElementById("transcriptStatusBox").innerHTML =
+          `<strong>謄本讀取狀態：</strong>${escapeHtml(msg)}`;
+      }
+
+      async function processTranscriptFiles(fileList) {
+        let addedText = "";
+        const files = Array.from(fileList);
+
+        try {
+          for (let i = 0; i < files.length; i++) {
+            const f = files[i];
+            if (
+              f.type === "application/pdf" ||
+              f.name.toLowerCase().endsWith(".pdf")
+            ) {
+              addedText += await extractPdfTextSafe(f);
+            } else if (f.type.startsWith("image/")) {
+              setTranscriptStatus(`正在辨識圖片「${f.name}」...`);
+              addedText +=
+                `\n--- [${f.name} OCR] ---\n` +
+                (await runImageOcrSafe(f, f.name));
+            } else {
+              showToast(`不支援的檔案：${f.name}`);
+            }
+          }
+
+          const pasteBox = document.getElementById("step1PasteText");
+          const combined = pasteBox.value.trim()
+            ? `${pasteBox.value.trim()}\n${addedText.trim()}`
+            : addedText.trim();
+          pasteBox.value = combined;
+
+          parsePastedTranscript(true);
+        } catch (err) {
+          console.error(err);
+          setTranscriptStatus(
+            "檔案讀取失敗或受到保護，您仍可直接在欄位輸入數值或貼上文字解析。",
+          );
+          showToast("檔案讀取失敗，請改用貼上文字或手動輸入");
+        }
+      }
+
+      function clearTranscriptBuffer() {
+        document.getElementById("step1PasteText").value = "";
+        document.getElementById("detectedAreasBar").style.display = "none";
+        setTranscriptStatus("已清空謄本文字，可重新上傳下一件檔案。");
+        showToast("已清空謄本文字");
+      }
+
+      /* ================= 4. 面積、公設持分計算與謄本文字解析 ================= */
+      function toPing(sqm) {
+        const n = parseFloat(sqm);
+        if (isNaN(n) || n < 0) return 0;
+        return +(n * SQM_TO_PING).toFixed(2);
+      }
+
+      function parseShareExpression(expr) {
+        if (!expr || !expr.trim())
+          return { factor: 1, valid: false, text: "全部" };
+        const clean = expr
+          .replace(/[０-９]/g, (d) =>
+            String.fromCharCode(d.charCodeAt(0) - 0xfee0),
+          )
+          .replace(/\s+/g, "");
+
+        if (clean === "全部" || clean === "1") {
+          return { factor: 1, valid: true, text: "全部 (1/1)" };
+        }
+
+        if (/^\d+(?:\.\d+)?$/.test(clean)) {
+          const dec = parseFloat(clean);
+          if (dec > 0 && dec <= 1) {
+            return { factor: dec, valid: true, text: String(dec) };
+          }
+        }
+
+        const parts = clean.split("+");
+        let sum = 0;
+        let matchedAny = false;
+
+        for (const p of parts) {
+          let m = p.match(/^(\d+)分之(\d+)$/);
+          if (m) {
+            const denom = parseFloat(m[1]);
+            const numer = parseFloat(m[2]);
+            if (denom > 0) {
+              sum += numer / denom;
+              matchedAny = true;
+            }
+            continue;
+          }
+          m = p.match(/^(\d+)\/(\d+)$/);
+          if (m) {
+            const numer = parseFloat(m[1]);
+            const denom = parseFloat(m[2]);
+            if (denom > 0) {
+              sum += numer / denom;
+              matchedAny = true;
+            }
+            continue;
+          }
+          if (/^\d+(?:\.\d+)?$/.test(p)) {
+            sum += parseFloat(p);
+            matchedAny = true;
+          }
+        }
+
+        return { factor: sum, valid: matchedAny && sum > 0, text: clean };
+      }
+
+      function applyCondoCommonShare() {
+        const pingInput = parseFloat(state.commonTotalPing) || 0;
+        const sqmInput = parseFloat(state.commonTotalSqm) || 0;
+        const totalCommonPing =
+          pingInput > 0
+            ? pingInput
+            : sqmInput > 0
+              ? +(sqmInput * SQM_TO_PING).toFixed(4)
+              : 0;
+
+        if (totalCommonPing <= 0) {
+          showToast("請先輸入「公設總坪數」或「公設總面積 (㎡)」");
+          return;
+        }
+
+        const parsed = parseShareExpression(
+          (state.commonShareInput || "").trim() || "1",
+        );
+        if (!parsed.valid) {
+          showToast("公設持分請輸入例如：1/50、100分之2 或 0.02");
+          return;
+        }
+
+        const heldPing = +(totalCommonPing * parsed.factor).toFixed(2);
+        const heldSqm = +(heldPing * PING_TO_SQM).toFixed(2);
+
+        state.commonSqm = String(heldSqm);
+        document.getElementById("f_commonSqm").value = state.commonSqm;
+
+        document.getElementById("condoCommonHint").innerHTML =
+          `<strong>公設持分計算完成：</strong>公設總坪數 ${totalCommonPing.toFixed(2)} 坪 × (${parsed.text}) = <strong>${heldPing.toFixed(2)} 坪（約 ${heldSqm.toFixed(2)} ㎡）</strong>，已自動套用！`;
+
+        updateAllCalculations();
+        saveState();
+        showToast(
+          `已套用公設持分：${heldPing.toFixed(2)} 坪（${heldSqm.toFixed(2)} ㎡）`,
+        );
+      }
+
+      function getCalculatedMetrics() {
+        const isCondo = state.buildingMode === "公寓/大樓";
+        const landSqm = parseFloat(state.landSqm) || 0;
+        const mainSqm = parseFloat(state.mainSqm) || 0;
+        const annexSqm = parseFloat(state.annexSqm) || 0;
+        const otherSqm = parseFloat(state.otherSqm) || 0;
+        const commonSqm = isCondo ? parseFloat(state.commonSqm) || 0 : 0;
+        const askingPrice = parseFloat(state.askingPrice) || 0;
+
+        const landPing = toPing(landSqm);
+        const mainPing = toPing(mainSqm);
+        const annexPing = toPing(annexSqm);
+        const otherPing = toPing(otherSqm);
+        const commonPing = toPing(commonSqm);
+        const totalPing = +(
+          mainPing +
+          annexPing +
+          commonPing +
+          otherPing
+        ).toFixed(2);
+
+        let unitPrice = 0;
+        let unitType = "建坪";
+        if (askingPrice > 0) {
+          if (totalPing > 0) {
+            unitPrice = +(askingPrice / totalPing).toFixed(2);
+            unitType = "建坪";
+          } else if (landPing > 0) {
+            unitPrice = +(askingPrice / landPing).toFixed(2);
+            unitType = "地坪";
+          }
+        }
+
+        return {
+          isCondo,
+          landSqm,
+          mainSqm,
+          annexSqm,
+          commonSqm,
+          otherSqm,
+          landPing,
+          mainPing,
+          annexPing,
+          commonPing,
+          otherPing,
+          totalPing,
+          askingPrice,
+          unitPrice,
+          unitType,
+        };
+      }
+
+      function updateAllCalculations() {
+        const m = getCalculatedMetrics();
+        document.getElementById("d_landPing").textContent =
+          `${m.landPing.toFixed(2)} 坪`;
+        document.getElementById("d_mainPing").textContent =
+          `${m.mainPing.toFixed(2)} 坪`;
+        document.getElementById("d_annexPing").textContent =
+          `${m.annexPing.toFixed(2)} 坪`;
+        document.getElementById("d_commonPing").textContent =
+          `${m.commonPing.toFixed(2)} 坪`;
+        document.getElementById("d_otherPing").textContent =
+          `${m.otherPing.toFixed(2)} 坪`;
+        document.getElementById("d_totalPing").textContent =
+          `${m.totalPing.toFixed(2)} 坪`;
+
+        const uLabel = document.getElementById("d_unitLabel");
+        const uVal = document.getElementById("d_unitPrice");
+        if (m.unitPrice > 0) {
+          uLabel.textContent = `推算${m.unitType}單價（萬/坪）`;
+          uVal.textContent = `${m.unitPrice.toFixed(2)} 萬/坪`;
+        } else {
+          uLabel.textContent = "推算單價（萬/坪）";
+          uVal.textContent = "-";
+        }
+      }
+
+      function applyLandShareCalc() {
+        const totalSqm =
+          parseFloat(document.getElementById("calcLandTotalSqm").value) || 0;
+        const shareExpr = document
+          .getElementById("calcLandShareInput")
+          .value.trim();
+
+        if (totalSqm <= 0) {
+          showToast("請先輸入「土地標示部總面積 (㎡)」");
+          return;
+        }
+
+        const parsed = parseShareExpression(shareExpr || "全部");
+        if (!parsed.valid) {
+          showToast("持分格式請輸入例如：3分之1、15分之6 或 1/3");
+          return;
+        }
+
+        const heldSqm = +(totalSqm * parsed.factor).toFixed(2);
+        const heldPing = toPing(heldSqm);
+
+        state.landSqm = heldSqm.toString();
+        document.getElementById("f_landSqm").value = state.landSqm;
+
+        if (!state.ownerShareInfo) {
+          state.ownerShareInfo = `總面積 ${totalSqm}㎡，持分 ${parsed.text}`;
+          document.getElementById("f_ownerShareInfo").value =
+            state.ownerShareInfo;
+        }
+
+        document.getElementById("landShareHint").innerHTML =
+          `<strong>計算完成：</strong>${totalSqm} ㎡ × (${parsed.text}) = <strong>${heldSqm} ㎡（約 ${heldPing} 坪）</strong>，已自動填入下方「土地持分面積」！`;
+
+        updateAllCalculations();
+        saveState();
+        showToast(`已套用土地持分面積：${heldSqm} ㎡（${heldPing} 坪）`);
+      }
+
+      function quickPickArea(sqmVal, targetType) {
+        if (targetType === "landCalc") {
+          document.getElementById("calcLandTotalSqm").value = sqmVal;
+          applyLandShareCalc();
+        } else if (targetType === "main") {
+          state.mainSqm = String(sqmVal);
+          document.getElementById("f_mainSqm").value = state.mainSqm;
+          updateAllCalculations();
+          saveState();
+          showToast(`已填入主建物面積：${sqmVal} ㎡`);
+        } else if (targetType === "other") {
+          state.otherSqm = String(sqmVal);
+          document.getElementById("f_otherSqm").value = state.otherSqm;
+          updateAllCalculations();
+          saveState();
+          showToast(`已填入其他面積：${sqmVal} ㎡`);
+        }
+      }
+
+      function parsePastedTranscript(silentToast = false) {
+        const raw = document.getElementById("step1PasteText").value.trim();
+        if (!raw) {
+          if (!silentToast) showToast("目前沒有可解析的謄本文字");
+          return;
+        }
+
+        const normalized = raw
+          .replace(/[０-９]/g, (d) =>
+            String.fromCharCode(d.charCodeAt(0) - 0xfee0),
+          )
+          .replace(/[．。]/g, ".")
+          .replace(/：/g, ":")
+          .replace(/平方公\s*尺/g, "平方公尺");
+
+        const flat = normalized.replace(/[\s|｜│┃]+/g, "");
+
+        const areaCandidates = [];
+        const unitRegex =
+          /(\d{1,3}(?:,\d{3})*(?:\.\d+)?|\d+(?:\.\d+)?)(?:平方公尺|㎡)/g;
+        let match;
+        while ((match = unitRegex.exec(flat)) !== null) {
+          const beforeContext = flat.slice(
+            Math.max(0, match.index - 12),
+            match.index,
+          );
+          if (/(?:元|現值|地價|\/)$/.test(beforeContext)) {
+            continue;
+          }
+          const num = parseFloat(match[1].replace(/,/g, ""));
+          if (!isNaN(num) && num > 0 && !areaCandidates.includes(num)) {
+            areaCandidates.push(num);
+          }
+        }
+
+        const bar = document.getElementById("detectedAreasBar");
+        if (areaCandidates.length > 0) {
+          bar.style.display = "block";
+          bar.innerHTML =
+            `<strong>檔案中偵測到的面積數值：</strong>` +
+            areaCandidates
+              .map(
+                (v) =>
+                  `<span style="display:inline-flex; align-items:center; gap:4px; background:#fff; border:1px solid #f59e0b; border-radius:6px; padding:3px 8px; margin:3px 4px;">
+                  <strong>${v} ㎡</strong>（${toPing(v)} 坪）
+                  <button type="button" class="btn-outline btn-sm" style="padding:2px 6px; font-size:12px;" onclick="quickPickArea(${v}, 'landCalc')">套用地坪</button>
+                  <button type="button" class="btn-outline btn-sm" style="padding:2px 6px; font-size:12px;" onclick="quickPickArea(${v}, 'main')">套用主建</button>
+                  <button type="button" class="btn-outline btn-sm" style="padding:2px 6px; font-size:12px;" onclick="quickPickArea(${v}, 'other')">套用其他</button>
+                </span>`,
+              )
+              .join("");
+        } else {
+          bar.style.display = "block";
+          bar.innerHTML = `<strong>提示：</strong>未自動抓到「平方公尺」數字。請點開下方「檢視或貼上謄本／電傳純文字」確認裡面的面積數字寫法。`;
+        }
+
+        const noHist = flat.replace(
+          /歷次取得權利範圍:?(?:全部|\d+分之\d+)/g,
+          "",
+        );
+        const ratioMatches = [
+          ...noHist.matchAll(/權利範圍:?(全部|(\d+)分之(\d+))/g),
+        ];
+        let factorSum = 0;
+        let shareLabels = [];
+        ratioMatches.forEach((m) => {
+          if (m[1] === "全部") {
+            factorSum += 1;
+            shareLabels.push("全部");
+          } else if (m[2] && m[3]) {
+            const d = parseFloat(m[2]);
+            const n = parseFloat(m[3]);
+            if (d > 0) {
+              factorSum += n / d;
+              shareLabels.push(`${n}/${d}`);
+            }
+          }
+        });
+
+        const totalArea = areaCandidates.length > 0 ? areaCandidates[0] : 0;
+        let heldSqm = 0;
+        if (totalArea > 0) {
+          document.getElementById("calcLandTotalSqm").value = totalArea;
+          const effectiveFactor =
+            factorSum > 0 ? (factorSum > 1.0001 ? 1 : factorSum) : 1;
+          heldSqm = +(totalArea * effectiveFactor).toFixed(2);
+          state.landSqm = heldSqm.toString();
+          if (shareLabels.length > 0) {
+            document.getElementById("calcLandShareInput").value =
+              shareLabels.join(" + ");
+          }
+        }
+
+        const locM = flat.match(
+          /([\u4e00-\u9fa5]{2,3}(?:縣|市)[\u4e00-\u9fa5]{1,4}(?:鄉|鎮|市|區))\d{3,4}[\u4e00-\u9fa5]{1,8}段/,
+        );
+        const secM =
+          flat.match(/地段:?(\d{3,4}?[\u4e00-\u9fa5]{1,8}段)/) ||
+          flat.match(/(\d{3,4}[\u4e00-\u9fa5]{1,8}段)/);
+        const lotM =
+          flat.match(/(?:地號|號):?(\d{1,5}-\d{1,5})/) ||
+          flat.match(/(\d{4}-\d{4})地號/);
+        const fullLand = [
+          locM ? locM[1] : "",
+          secM ? secM[1] : "",
+          lotM ? lotM[1] : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        if (fullLand) {
+          state.landSection = fullLand;
+          if (!state.caseName) state.caseName = fullLand;
+          if (!state.address) state.address = `${fullLand}地號`;
+        }
+
+        const zoneM = flat.match(/使用分區:?([\u4e00-\u9fa5]{2,10})/);
+        const catM = flat.match(/使用地類別:?([\u4e00-\u9fa5]{2,10})/);
+        if (zoneM && !zoneM[1].includes("空白")) {
+          state.zoning = [
+            zoneM[1].replace(/使用地.*/, ""),
+            catM ? catM[1].replace(/公告.*/, "") : "",
+          ]
+            .filter(Boolean)
+            .join(" / ");
+          state.mainPurpose = state.zoning;
+        }
+
+        const govM = flat.match(/公告土地現值:?([0-9,]+)元\/平方公尺/);
+        if (govM) {
+          state.govValue = `公告土地現值 ${govM[1]} 元/㎡`;
+        }
+
+        if (shareLabels.length > 0) {
+          state.ownerShareInfo = `權利範圍：${shareLabels.join(" + ")}`;
+        }
+
+        if (flat.includes("他項權利部")) {
+          state.encumbrance = "有他項權利設定（請核對他項部）";
+        } else if (
+          flat.includes("土地所有權部") ||
+          flat.includes("土地標示部")
+        ) {
+          state.encumbrance = "無他項權利設定";
+        }
+
+        syncStateToInputs();
+        updateAllCalculations();
+        saveState();
+
+        setTranscriptStatus(
+          `已解析：抓到 ${areaCandidates.length} 筆面積（預設帶入 ${totalArea > 0 ? totalArea + " ㎡" : "未抓到"}）｜ 持分 ${shareLabels.length > 0 ? shareLabels.join(" + ") : "未抓到"} ｜ 持分面積 ${heldSqm.toFixed(2)} ㎡（${toPing(heldSqm).toFixed(2)} 坪）`,
+        );
+
+        if (!silentToast) {
+          showToast("已更新步驟一與步驟二欄位！");
+        } else {
+          showToast(
+            totalArea > 0
+              ? `已抓到面積 ${totalArea} ㎡ 並填入欄位！`
+              : "文字已讀取，請確認上方面積提示",
+          );
+        }
+      }
+
+      /* ================= 5. 第四頁：物件特色快速帶入 ================= */
+      function appendFeatureChip(text) {
+        const current = (state.features || "").trim();
+        if (current.includes(text)) {
+          showToast("這項特色已經在內容裡囉！");
+          return;
+        }
+        state.features = current ? `${current}\n• ${text}` : `• ${text}`;
+        document.getElementById("f_features").value = state.features;
+        saveState();
+        showToast("已加入特色說明");
+      }
+
+      function generateFeatureDraft() {
+        const m = getCalculatedMetrics();
+        const mrtSummary = getMrtSummary();
+        const lines = [];
+        if (state.caseName || state.buildingName) {
+          lines.push(
+            `【${[state.caseName, state.buildingName].filter(Boolean).join(" - ")}】優質釋出！`,
+          );
+        }
+        if (state.builderName) {
+          lines.push(`• 建設公司：${state.builderName}。`);
+        }
+        if (m.totalPing > 0) {
+          const bParts = [`主建物 ${m.mainPing} 坪`, `附屬 ${m.annexPing} 坪`];
+          if (m.isCondo) bParts.push(`公設持分 ${m.commonPing} 坪`);
+          if (m.otherPing > 0 || state.otherNote)
+            bParts.push(
+              `其他 ${m.otherPing} 坪${state.otherNote ? `（${state.otherNote}）` : ""}`,
+            );
+          lines.push(
+            `• 建物型態：${state.buildingMode}，總建坪 ${m.totalPing} 坪（${bParts.join("、")}），土地持分 ${m.landPing} 坪。`,
+          );
+        } else if (m.landPing > 0) {
+          lines.push(
+            `• 土地持分面積 ${m.landPing} 坪（${m.landSqm} ㎡），${state.zoning || state.mainPurpose || "地形方正、好規劃"}。`,
+          );
+        }
+        if (mrtSummary) {
+          lines.push(`• 捷運交通：${mrtSummary}。`);
+        }
+        if (state.layout || state.facing || state.parking) {
+          lines.push(
+            `• 格局與車位：${[state.layout, state.facing, state.parking].filter(Boolean).join("｜")}。`,
+          );
+        }
+        if (state.school || state.park || state.market) {
+          lines.push(
+            `• 生活機能：${[state.school, state.park, state.market].filter(Boolean).join("、")}。`,
+          );
+        }
+        if (lines.length === 0) {
+          showToast("請先在前三頁填入基本資料再自動生成喔！");
+          return;
+        }
+        const draft = lines.join("\n");
+        state.features = state.features
+          ? `${state.features}\n\n${draft}`
+          : draft;
+        document.getElementById("f_features").value = state.features;
+        saveState();
+        showToast("已依據前三頁資料彙整文案初稿！");
+      }
+
+      /* ================= 6. 第六、七頁：格局圖與位置圖壓縮上傳 ================= */
+      function handleImageUpload(event, stateKey, previewId) {
+        const file = event.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function (e) {
+          const img = new Image();
+          img.onload = function () {
+            const maxW = 1200;
+            let w = img.width;
+            let h = img.height;
+            if (w > maxW) {
+              h = Math.round((h * maxW) / w);
+              w = maxW;
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+            const compressedDataUrl = canvas.toDataURL("image/jpeg", 0.82);
+
+            state[stateKey] = compressedDataUrl;
+            document.getElementById(previewId).src = compressedDataUrl;
+            document.getElementById(`${previewId}Wrap`).style.display = "block";
+            saveState();
+            showToast("圖片上傳並儲存成功！");
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function removeImage(stateKey, previewId) {
+        state[stateKey] = "";
+        document.getElementById(previewId).src = "";
+        document.getElementById(`${previewId}Wrap`).style.display = "none";
+        saveState();
+        showToast("已移除圖片");
+      }
+
+      /* ================= 7. 首頁七大卡片進度渲染 ================= */
+      function renderHomeCards() {
+        const m = getCalculatedMetrics();
+        const mrtSummary = getMrtSummary();
+
+        const stepsConfig = [
+          {
+            id: "step1",
+            num: "步驟一",
+            title: "坪數與持分計算",
+            desc: `${state.buildingMode}｜土地持分、主建／附屬／${m.isCondo ? "公設持分／" : ""}其他、分區現值`,
+            done:
+              m.landPing > 0 ||
+              m.totalPing > 0 ||
+              Boolean(state.zoning || state.govValue),
+            preview:
+              m.totalPing > 0
+                ? `[${state.buildingMode}] 總建坪 ${m.totalPing} 坪｜地坪 ${m.landPing} 坪`
+                : m.landPing > 0
+                  ? `土地持分 ${m.landPing} 坪（${m.landSqm} ㎡）`
+                  : state.zoning || state.govValue || "尚未輸入面積",
+          },
+          {
+            id: "step2",
+            num: "步驟二",
+            title: "建物或土地資訊",
+            desc: "案名、地段地號、建號、屋齡、樓層、用途、建材、他項權利",
+            done: Boolean(state.caseName || state.landSection || state.address),
+            preview: state.caseName || state.landSection || "尚未填寫標示資料",
+          },
+          {
+            id: "step3",
+            num: "步驟三",
+            title: "其他事項",
+            desc: "建設公司、大樓名稱、捷運、格局車位、分區現值與一年內交易提醒",
+            done: Boolean(
+              state.builderName ||
+              state.buildingName ||
+              mrtSummary ||
+              state.layout ||
+              state.parking ||
+              state.school ||
+              state.zoning ||
+              state.govValue ||
+              state.withinOneYear,
+            ),
+            preview:
+              [
+                state.builderName,
+                state.buildingName,
+                state.withinOneYear,
+                mrtSummary,
+              ]
+                .filter(Boolean)
+                .join("｜") || "尚未填寫其他事項",
+          },
+          {
+            id: "step4",
+            num: "步驟四",
+            title: "物件特色",
+            desc: "物件核心賣點、採光屋況優勢與銷售亮點文案",
+            done: Boolean(state.features && state.features.trim()),
+            preview: state.features
+              ? state.features.trim().slice(0, 32) + "..."
+              : "尚未填寫物件特色",
+          },
+          {
+            id: "step5",
+            num: "步驟五",
+            title: "不動產經紀業資訊",
+            desc: "經紀業公司全銜、營業處所、經紀人與營業員聯絡資訊",
+            done: Boolean(state.agencyName || state.agentName),
+            preview:
+              [state.agencyName, state.agentName].filter(Boolean).join("｜") ||
+              "尚未填寫經紀業資訊",
+          },
+          {
+            id: "step6",
+            num: "步驟六",
+            title: "格局圖",
+            desc: "上傳平面格局圖與空間動線補充說明",
+            done: Boolean(state.floorPlanImg),
+            preview: state.floorPlanImg ? "已上傳格局圖" : "尚未上傳格局圖",
+          },
+          {
+            id: "step7",
+            num: "步驟七",
+            title: "位置圖",
+            desc: "上傳地理位置圖、地籍圖與周邊交通說明",
+            done: Boolean(state.locationMapImg),
+            preview: state.locationMapImg ? "已上傳位置圖" : "尚未上傳位置圖",
+          },
+        ];
+
+        const completedCount = stepsConfig.filter((s) => s.done).length;
+        document.getElementById("homeProgressBadge").textContent =
+          `完成進度：${completedCount} / 7 項`;
+
+        const grid = document.getElementById("homeStepsGrid");
+        grid.innerHTML = stepsConfig
+          .map(
+            (s) => `
+          <div class="step-card ${s.done ? "completed" : ""}" onclick="switchView('${s.id}')">
+            <div>
+              <div class="step-top">
+                <span class="step-num">${s.num}</span>
+                <span class="step-status">${s.done ? "已完成" : "待填寫"}</span>
+              </div>
+              <h3 class="step-title">${s.title}</h3>
+              <p class="step-desc">${s.desc}</p>
+            </div>
+            <div class="step-preview">${escapeHtml(s.preview)}</div>
+          </div>
+        `,
+          )
+          .join("");
+      }
+
+      /* ================= 8. 統一匯出 A：完整 A4 物件說明書預覽／列印 PDF ================= */
+      function formatBuildingDetail(m) {
+        const parts = [
+          `建物型態：${state.buildingMode}`,
+          `主建物：${m.mainPing} 坪（${m.mainSqm} ㎡）`,
+          `附屬建物：${m.annexPing} 坪（${m.annexSqm} ㎡）`,
+        ];
+        if (m.isCondo) {
+          const shareTxt = state.commonShareInput
+            ? `，持分 ${state.commonShareInput}`
+            : "";
+          const totalPingTxt = state.commonTotalPing
+            ? `公設總坪數 ${state.commonTotalPing} 坪`
+            : "";
+          parts.push(
+            `公設持分：${m.commonPing} 坪（${m.commonSqm} ㎡${totalPingTxt ? `／${totalPingTxt}` : ""}${shareTxt}）`,
+          );
+        }
+        const otherLabel = state.otherNote
+          ? `其他（${state.otherNote}）`
+          : "其他";
+        parts.push(`${otherLabel}：${m.otherPing} 坪（${m.otherSqm} ㎡）`);
+        return parts.join(" ｜ ");
+      }
+
+      function openReportPreview() {
+        const m = getCalculatedMetrics();
+        const mrtSummary = getMrtSummary();
+        const oneYearSummary = getOneYearSummary();
+        const esc = escapeHtml;
+        const valOrDash = (v) => (v && String(v).trim() ? esc(v) : "-");
+
+        const reportHtml = `
+        <div class="report-header">
+          <h2>不動產物件說明書暨資料表</h2>
+          <div style="font-size: 14px; color: #475569;">
+            物件類型：${valOrDash(state.caseType)}（${esc(state.buildingMode)}） ｜ 案名：<strong>${valOrDash(state.caseName || "未命名物件")}</strong> ｜ 製表日期：${new Date().toLocaleDateString("zh-TW")}
+          </div>
+        </div>
+
+        <table class="report-table">
+          <tr>
+            <th>開價總價</th>
+            <td><strong style="font-size: 16px; color: #b91c1c;">${m.askingPrice ? `${m.askingPrice} 萬元` : "面議 / 未填"}</strong></td>
+            <th>推算單價</th>
+            <td><strong>${m.unitPrice ? `${m.unitPrice} 萬 / ${m.unitType}` : "-"}</strong></td>
+          </tr>
+          <tr>
+            <th>建設公司</th>
+            <td>${valOrDash(state.builderName)}</td>
+            <th>大樓／社區名稱</th>
+            <td>${valOrDash(state.buildingName)}</td>
+          </tr>
+          <tr>
+            <th>地段地號</th>
+            <td>${valOrDash(state.landSection)}</td>
+            <th>建號</th>
+            <td>${valOrDash(state.buildingNo)}</td>
+          </tr>
+          <tr>
+            <th>門牌 / 位置</th>
+            <td colspan="3">${valOrDash(state.address)}</td>
+          </tr>
+          <tr>
+            <th>土地持分面積</th>
+            <td><strong>${m.landPing} 坪</strong>（${m.landSqm} ㎡）</td>
+            <th>總建坪</th>
+            <td><strong>${m.totalPing} 坪</strong></td>
+          </tr>
+          <tr>
+            <th>建物面積明細</th>
+            <td colspan="3">${esc(formatBuildingDetail(m))}</td>
+          </tr>
+          <tr>
+            <th>使用分區 / 用途</th>
+            <td>${valOrDash([state.zoning, state.mainPurpose].filter(Boolean).join(" / "))}</td>
+            <th>公告現值 / 地價</th>
+            <td>${valOrDash(state.govValue)}</td>
+          </tr>
+          <tr>
+            <th>建築完成日 / 屋齡</th>
+            <td>${valOrDash(state.buildDate)}（${valOrDash(state.houseAge)}）</td>
+            <th>所在樓層 / 總樓層</th>
+            <td>${valOrDash(state.floorInfo)}</td>
+          </tr>
+          <tr>
+            <th>主要建材</th>
+            <td>${valOrDash(state.mainMaterial)}</td>
+            <th>權利範圍 / 登記原因</th>
+            <td>${valOrDash(state.ownerShareInfo)}</td>
+          </tr>
+          <tr>
+            <th>他項權利設定</th>
+            <td>${valOrDash(state.encumbrance)}</td>
+            <th>是否為一年內交易</th>
+            <td><strong>${valOrDash(oneYearSummary)}</strong></td>
+          </tr>
+          <tr>
+            <th>捷運 / 軌道資訊</th>
+            <td>${valOrDash(mrtSummary)}</td>
+            <th>格局 / 坐向</th>
+            <td>${valOrDash([state.layout, state.facing].filter(Boolean).join(" ｜ "))}</td>
+          </tr>
+          <tr>
+            <th>車位 / 管理費</th>
+            <td colspan="3">${valOrDash([state.parking, state.mgmtFee].filter(Boolean).join(" ｜ "))}</td>
+          </tr>
+          <tr>
+            <th>學區 / 公園 / 市場</th>
+            <td colspan="3">${valOrDash([state.school, state.park, state.market].filter(Boolean).join(" ｜ "))}</td>
+          </tr>
+          <tr>
+            <th>貸款與現況備註</th>
+            <td colspan="3">${valOrDash(state.loanInfo)}</td>
+          </tr>
+          <tr>
+            <th>物件特色說明</th>
+            <td colspan="3" style="white-space: pre-line; line-height: 1.7;">${valOrDash(state.features)}</td>
+          </tr>
+        </table>
+
+        ${
+          state.floorPlanImg || state.locationMapImg
+            ? `
+          <div class="report-images">
+            <div class="report-img-box">
+              <div style="font-weight: 700; margin-bottom: 6px;">【格局圖】</div>
+              ${state.floorPlanImg ? `<img src="${state.floorPlanImg}" alt="格局圖" />` : `<div style="padding: 40px 0; color: #94a3b8;">未附格局圖</div>`}
+              <div style="font-size: 12px; color: #475569; margin-top: 6px;">${valOrDash(state.floorPlanNote)}</div>
+            </div>
+            <div class="report-img-box">
+              <div style="font-weight: 700; margin-bottom: 6px;">【位置圖】</div>
+              ${state.locationMapImg ? `<img src="${state.locationMapImg}" alt="位置圖" />` : `<div style="padding: 40px 0; color: #94a3b8;">未附位置圖</div>`}
+              <div style="font-size: 12px; color: #475569; margin-top: 6px;">${valOrDash(state.locationMapNote)}</div>
+            </div>
+          </div>
+        `
+            : ""
+        }
+
+        <table class="report-table" style="margin-top: 16px;">
+          <tr>
+            <th>不動產經紀業</th>
+            <td>${valOrDash([state.agencyName, state.branchName].filter(Boolean).join(" - "))}</td>
+            <th>營業處所地址</th>
+            <td>${valOrDash(state.agencyAddress)}</td>
+          </tr>
+          <tr>
+            <th>不動產經紀人</th>
+            <td>${valOrDash(state.brokerInfo)}</td>
+            <th>服務營業員 / 電話</th>
+            <td>${valOrDash([state.agentName, state.agentPhone].filter(Boolean).join(" ｜ "))}</td>
+          </tr>
+        </table>
+
+        <div class="excel-footnote">
+          <strong>附註：</strong>${esc(EXCEL_IMG_NOTE)}
+        </div>
+      `;
+
+        document.getElementById("reportSheetContent").innerHTML = reportHtml;
+        switchView("report");
+      }
+
+      /* ================= 9. 統一匯出 B：Excel (.xlsx) 仿 PDF 直式表格排列 ================= */
+      function exportToExcel() {
+        if (!window.XLSX) {
+          showToast("Excel 匯出元件尚未載入，請確認網路連線後再試");
+          return;
+        }
+
+        const m = getCalculatedMetrics();
+        const mrtSummary = getMrtSummary();
+        const oneYearSummary = getOneYearSummary();
+        const d = (v) => (v && String(v).trim() ? String(v).trim() : "-");
+
+        const aoa = [
+          ["不動產物件說明書暨資料表", "", "", ""],
+          [
+            "物件類型",
+            `${d(state.caseType)}（${d(state.buildingMode)}）`,
+            "製表日期",
+            new Date().toLocaleDateString("zh-TW"),
+          ],
+          [
+            "案名 / 物件標題",
+            d(state.caseName),
+            "開價總價",
+            m.askingPrice ? `${m.askingPrice} 萬元` : "面議 / 未填",
+          ],
+          [
+            "建設公司",
+            d(state.builderName),
+            "大樓／社區名稱",
+            d(state.buildingName),
+          ],
+          [
+            "推算單價",
+            m.unitPrice ? `${m.unitPrice} 萬 / ${m.unitType}` : "-",
+            "地段地號",
+            d(state.landSection),
+          ],
+          ["建號", d(state.buildingNo), "門牌 / 位置", d(state.address)],
+          [
+            "土地持分面積",
+            `${m.landPing} 坪（${m.landSqm} ㎡）`,
+            "總建坪",
+            `${m.totalPing} 坪`,
+          ],
+          ["建物面積明細", formatBuildingDetail(m), "", ""],
+          [
+            "使用分區 / 用途",
+            d([state.zoning, state.mainPurpose].filter(Boolean).join(" / ")),
+            "公告現值 / 地價",
+            d(state.govValue),
+          ],
+          [
+            "建築完成日 / 屋齡",
+            `${d(state.buildDate)}（${d(state.houseAge)}）`,
+            "所在樓層 / 總樓層",
+            d(state.floorInfo),
+          ],
+          [
+            "主要建材",
+            d(state.mainMaterial),
+            "權利範圍 / 登記原因",
+            d(state.ownerShareInfo),
+          ],
+          [
+            "他項權利設定",
+            d(state.encumbrance),
+            "是否為一年內交易",
+            d(oneYearSummary),
+          ],
+          [
+            "捷運 / 軌道資訊",
+            d(mrtSummary),
+            "格局 / 坐向",
+            d([state.layout, state.facing].filter(Boolean).join(" ｜ ")),
+          ],
+          [
+            "車位 / 管理費",
+            d([state.parking, state.mgmtFee].filter(Boolean).join(" ｜ ")),
+            "學區 / 公園 / 市場",
+            d(
+              [state.school, state.park, state.market]
+                .filter(Boolean)
+                .join(" ｜ "),
+            ),
+          ],
+          [
+            "貸款與現況備註",
+            d(state.loanInfo),
+            "格局圖 / 位置圖狀態",
+            `${state.floorPlanImg ? "已附格局圖" : "未附格局圖"} / ${state.locationMapImg ? "已附位置圖" : "未附位置圖"}`,
+          ],
+          [
+            "格局圖說明",
+            d(state.floorPlanNote),
+            "位置圖說明",
+            d(state.locationMapNote),
+          ],
+          ["物件特色說明", d(state.features), "", ""],
+          [
+            "不動產經紀業",
+            d([state.agencyName, state.branchName].filter(Boolean).join(" - ")),
+            "營業處所地址",
+            d(state.agencyAddress),
+          ],
+          [
+            "不動產經紀人",
+            d(state.brokerInfo),
+            "服務營業員 / 電話",
+            d([state.agentName, state.agentPhone].filter(Boolean).join(" ｜ ")),
+          ],
+          ["附註", EXCEL_IMG_NOTE, "", ""],
+        ];
+
+        const ws = XLSX.utils.aoa_to_sheet(aoa);
+        ws["!merges"] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 3 } },
+          { s: { r: 7, c: 1 }, e: { r: 7, c: 3 } },
+          { s: { r: 16, c: 1 }, e: { r: 16, c: 3 } },
+          { s: { r: 19, c: 1 }, e: { r: 19, c: 3 } },
+        ];
+        ws["!cols"] = [{ wch: 22 }, { wch: 42 }, { wch: 22 }, { wch: 36 }];
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "物件說明書");
+
+        const safeTitle = (state.caseName || "物件說明書").replace(
+          /[\\/:*?"<>|]/g,
+          "_",
+        );
+        const todayStr = new Date()
+          .toISOString()
+          .slice(0, 10)
+          .replace(/-/g, "");
+        XLSX.writeFile(wb, `${safeTitle}_${todayStr}.xlsx`);
+        showToast("已匯出上下直式排版的 Excel (.xlsx) 檔案！");
+      }
+
+      /* ================= 10. 清空本案與全部清除重來 ================= */
+      function resetCurrentCase() {
+        if (
+          !confirm(
+            "確定要清空目前這件物件的資料，準備建立下一件新案嗎？（第五頁的經紀業資訊會幫您保留）",
+          )
+        ) {
+          return;
+        }
+        const keepAgency = {
+          agencyName: state.agencyName,
+          branchName: state.branchName,
+          agencyAddress: state.agencyAddress,
+          brokerInfo: state.brokerInfo,
+          agentName: state.agentName,
+          agentPhone: state.agentPhone,
+        };
+        state = { ...defaultData, ...keepAgency };
+        setBuildingMode(state.buildingMode, false);
+        document.getElementById("calcLandTotalSqm").value = "";
+        document.getElementById("calcLandShareInput").value = "";
+        document.getElementById("step1PasteText").value = "";
+        document.getElementById("detectedAreasBar").style.display = "none";
+        setTranscriptStatus(
+          "尚未上傳檔案。您也可以直接在下方欄位輸入，或貼上謄本純文字解析。",
+        );
+        syncStateToInputs();
+        updateAllCalculations();
+        saveState();
+        showToast("已清空本案資料並保留經紀業資訊！");
+      }
+
+      function deleteAllDataAndRestart() {
+        if (
+          !confirm(
+            "確定要「全部清除、刪除重來」嗎？這會刪除七個步驟的所有填寫內容、圖片、謄本文字與瀏覽器暫存紀錄。",
+          )
+        ) {
+          return;
+        }
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+          for (let i = 1; i <= 10; i++) {
+            localStorage.removeItem(`realtor_7steps_workspace_v${i}`);
+          }
+        } catch (e) {
+          console.warn("清除 localStorage 失敗", e);
+        }
+        state = { ...defaultData };
+        setBuildingMode(state.buildingMode, false);
+        document.getElementById("calcLandTotalSqm").value = "";
+        document.getElementById("calcLandShareInput").value = "";
+        document.getElementById("step1PasteText").value = "";
+        document.getElementById("floorPlanInput").value = "";
+        document.getElementById("locationMapInput").value = "";
+        document.getElementById("detectedAreasBar").style.display = "none";
+        setTranscriptStatus(
+          "尚未上傳檔案。您也可以直接在下方欄位輸入，或貼上謄本純文字解析。",
+        );
+        syncStateToInputs();
+        updateAllCalculations();
+        switchView("home");
+        renderHomeCards();
+        showToast("已全部清除，可以重新開始！");
+      }
+
+      function escapeHtml(str) {
+        return String(str || "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      loadState();
+    </script>
+  </body>
+</html>
